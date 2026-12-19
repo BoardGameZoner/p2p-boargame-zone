@@ -1,0 +1,34 @@
+{
+    // Grundstil: das Projekt ist durchgaengig LF + UTF-8 (siehe .editorconfig)
+    "files.eol": "\n",
+    "files.encoding": "utf8",
+    "editor.tabSize": 4,
+    "editor.insertSpaces": true,
+    "editor.renderWhitespace": "boundary",
+    "editor.rulers": [100],
+    "editor.formatOnSave": false,
+
+    // Aufraeumen: Build-/Betriebsartefakte nicht im Explorer und in der Suche
+    "files.exclude": {
+        "**/__pycache__": true,
+        "**/node_modules": true
+    },
+    "search.exclude": {
+        "**/__pycache__": true,
+        "**/node_modules": true,
+        "cartridges/*.zip": true
+    },
+    "files.watcherExclude": {
+        "**/node_modules/**": true,
+        "**/__pycache__/**": true
+    },
+
+    // Spiel-ZIPs sind Binärdaten - nicht automatisch/formatbasiert anfassen
+    "files.associations": {
+        "*.zip": "binary"
+    },
+
+    // Python: tools/signaling_server.py
+    "python.languageServer": "Pylance",
+    "python.analysis.typeCheckingMode": "basic"
+}

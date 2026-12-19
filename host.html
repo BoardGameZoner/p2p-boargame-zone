@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <title>boardgame.zone – Host</title>
+    <link rel="icon" type="image/png" href="img/logo.png">
+    <!-- Identitaets-Redirect: OHNE Namen geht es zur zentralen
+         Identitaetsseite (login.html), ?next= merkt sich den Rueckweg
+         (Whitelist dort: nur eigener Origin + eigene Seiten). -->
+    <script>
+        (function () {
+            try {
+                if (!localStorage.getItem('p2p_player_name')) {
+                    location.replace('login.html?next=' +
+                        encodeURIComponent(location.pathname + location.search));
+                }
+            } catch (e) { /* s. index.html: ohne localStorage keine Plattform */ }
+        })();
+    </script>
+    <link rel="stylesheet" href="css/theme.css?v=15">
+    <script src="js/vendor/jszip.min.js"></script>
+</head>
+<body>
+    <!-- Server-Rail (Discord-Stil): die eigene Instanz an erster Stelle,
+         danach alle im Browser gespeicherten Server. Ein Klick auf einen
+         fremden Eintrag navigiert zur Basis-URL dieses Systems - jedes
+         System ist in sich vollstaendig (Web + /signaling), deshalb ist
+         ein Reload der ganze Wechsel. Verwaltung: js/shared/servers.js -->
+    <nav class="rail" aria-label="Server-Uebersicht">
+        <button type="button" class="rail-item active" id="railSelf"
+                title="boardgame.zone">
+            <img class="rail-logo" src="img/logo.png" alt="boardgame.zone">
+        </button>
+        <!-- Dynamische Eintraege (gespeicherte Server) haengen servers.js
+             VOR der Trennlinie ein. -->
+        <div class="rail-sep"></div>
+        <button type="button" class="rail-item add" id="railAdd"
+                data-i18n-title="rail.addTitle"
+                title="Server hinzufügen">＋</button>
+    </nav>
+
+    <!-- Eingabe-Panel hinter dem "+" (js/shared/servers.js). Fixed statt
+         absolut, weil .rail overflow-y:auto haette es sonst abgeschnitten. -->
+    <div class="server-pop" id="serverPop" hidden>
+        <div class="sp-head" data-i18n="rail.addHead">Server zur Liste hinzufügen</div>
+        <input type="text" id="serverUrl" class="sp-input" spellcheck="false"
+               autocomplete="off" autocapitalize="off"
+               data-i18n-placeholder="rail.addPlaceholder"
+               placeholder="https://…">
+        <div class="sp-err" id="serverErr" hidden></div>
+        <div class="sp-hint" data-i18n="rail.addHint"></div>
+        <div class="sp-actions">
+            <button type="button" class="sp-btn ghost" id="serverCancel"
+                    data-i18n="rail.addCancel">Abbrechen</button>
+            <button type="button" class="sp-btn primary" id="serverOk"
+                    data-i18n="rail.addOk">Hinzufügen</button>
+        </div>
+    </div>
+
+    <div class="content">
+        <header class="topbar">
+            <img class="topbar-logo" src="img/logo.png" alt="">
+            <h1 class="topbar-title">boardgame<span class="accent">.zone</span></h1>
+            <span class="topbar-badge badge-host">Host</span>
+            <span class="topbar-sub">Cartridge-Modus · Tische eröffnen</span>
+            <div class="topbar-tools">
+                <button type="button" id="chatToggle" class="chat-toggle"
+                        data-i18n-title="chat.openTitle" title="Chat öffnen">💬<span
+                        class="chat-badge" id="chatBadge" style="display:none;"></span></button>
+                <!-- Name-Chip (js/shared/identity-chip.js): Anzeige des
+                     localStorage-Namens + Zugang zu login.html (Identitaet
+                     aendern/Ausloggen). Die EINGABE liegt auf login.html. -->
+                <div class="identity-wrap">
+                    <button type="button" id="identityChip" class="identity-chip"
+                            data-i18n-title="ident.title" title="Identität &amp; Name"
+                            aria-haspopup="menu" aria-expanded="false">
+                        <span class="id-dot" id="identityDot" hidden></span>
+                        <span class="id-name" id="identityName">…</span>
+                    </button>
+                    <div class="identity-pop" id="identityPop" hidden>
+                        <div class="id-status" id="identityStatus"></div>
+                        <button type="button" id="identityEdit" role="menuitem"></button>
+                        <button type="button" id="identityLogout" role="menuitem" hidden></button>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <div class="wrap">
+            <div class="box">
+                <h3>1. Spiel-Cartridge (.zip) einlegen</h3>
+                <input type="file" id="zipInput" accept=".zip">
+                <!-- translate="no": Spielname der ZIP ist Originalinhalt -->
+                <span id="zipStatus" translate="no"></span>
+            </div>
+
+            <div class="box">
+                <h3>2. Tische eröffnen</h3>
+                <!-- AUTO-Modus: haelt eine einstellbare Anzahl FREIER
+                     Tische vorraetig (leer + nicht gestartet, genau das,
+                     was der Gast-Filter "free" zaehlt) und raeumt
+                     Ueberzaehliges nach 60 s auf. Verwaltung:
+                     js/host/auto-tables.js -->
+                <div class="auto-bar">
+                    <label class="auto-toggle" for="autoTables"
+                           data-i18n-title="auto.title"
+                           title="Immer ein freier Tisch">
+                        <input type="checkbox" id="autoTables">
+                        <span data-i18n="auto.label">AUTO-Tische</span>
+                    </label>
+                    <label class="auto-count" for="autoCount">
+                        <span data-i18n="auto.free">freie Tische</span>
+                        <input type="number" id="autoCount" min="1" max="9" step="1"
+                               value="1" disabled>
+                    </label>
+                    <span class="auto-status" id="autoStatus"></span>
+                </div>
+                <button id="btnNewTable" disabled>➕ Neuen Tisch eröffnen</button>
+                <div id="tableList"></div>
+                <div class="hint">Spieler treten mit dem jeweiligen Code über die Einstiegsseite (index.html) bei. Pro Tisch läuft eine
+                    eigene, isolierte Spiel-Instanz – Nachrichten eines Tisches erreichen nie einen anderen.</div>
+            </div>
+
+            <div class="box">
+                <h3>System-Log</h3>
+                <div id="log"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Chat-Leiste (global / Tisch / privat) - rechte Overlay-Leiste,
+         unabhaengig von #stage und #toastHost (js/shared/chat.js) -->
+    <aside id="chatPanel" class="chat-panel" style="display:none;">
+        <div class="chat-head">
+            <div class="chat-tabs">
+                <button type="button" data-chat-tab="global" class="active"><span
+                        data-i18n="chat.tabGlobal">Global</span><span class="chat-count"></span></button>
+                <button type="button" data-chat-tab="room"><span
+                        data-i18n="chat.tabRoom">Tisch</span><span class="chat-count"></span></button>
+                <button type="button" data-chat-tab="dm"><span
+                        data-i18n="chat.tabDm">Direkt</span><span class="chat-count"></span></button>
+            </div>
+            <button type="button" id="chatClose" class="chat-close"
+                    data-i18n-title="chat.closeTitle" title="Chat schließen">✕</button>
+        </div>
+        <div id="chatRoomBar" class="chat-roombar" style="display:none;">
+            <select id="chatRoomSelect" data-i18n-aria="chat.roomSelect" aria-label="Tisch"></select>
+        </div>
+        <div id="chatContacts" class="chat-contacts" style="display:none;"></div>
+        <div id="chatBody" class="chat-body" aria-live="polite"></div>
+        <form id="chatForm" class="chat-input" autocomplete="off">
+            <input type="text" id="chatInput" maxlength="300"
+                   data-i18n-placeholder="chat.placeholder" placeholder="Nachricht schreiben…">
+            <button type="submit" data-i18n-title="chat.sendTitle" title="Senden (Enter)">↵</button>
+        </form>
+    </aside>
+
+    <!-- ============================================================
+         SKRIPT-REIHENFOLGE (WICHTIG – beim Hinzufuegen/Ordnen beachten):
+           1. Infrastruktur  – WebRTC/Signaling-Geruest (definiert Globals)
+           2. shared/        – Log + GWT-Modul-Lader (beide Seiten)
+           3. state/Logik    – deklariert nur Zustand und Funktionen
+           4. main           – EINZIGE Datei mit Top-Level-Ausfuehrungen
+                              (Listener, initiale Aufrufe, connectSignaling
+                              als LETZTES, damit alle window.on*-Callbacks
+                              definiert sind, bevor Nachrichten eintreffen).
+         ?v= = Cache-Busting: bei Aenderungen an einer JS-Datei die
+         Version DER DATEI erhoehen, sonst liefert der Browser die
+         heuristisch "frische" Altversion aus.
+         ============================================================ -->
+    <script src="js/virtual-websocket.js?v=2"></script>
+    <script src="js/webrtc-host-server.js?v=2"></script>
+    <script src="js/webrtc-bridge.js?v=4"></script>
+    <script src="js/webrtc-signaling.js?v=9"></script>
+
+    <script src="js/shared/config.js?v=6"></script>
+    <script src="js/shared/log.js?v=1"></script>
+    <script src="js/shared/servers.js?v=6"></script>
+    <script src="js/shared/i18n.js?v=13"></script>
+    <!-- Name-Chip in der Topbar: rendert den localStorage-Namen,
+         Status (JWT/lokal), Dropdown mit Identitaet/Ausloggen. -->
+    <script src="js/shared/identity-chip.js?v=2"></script>
+    <script src="js/shared/cert.js?v=1"></script>
+    <script src="js/shared/gwt-loader.js?v=3"></script>
+    <script src="js/shared/chat.js?v=5"></script>
+    <!-- AT-Proto-Store: nur fuer den Ausloggen-Knopf des Name-Chips
+         (Spiegel p2p_atproto). Die OAuth-Bibliothek wird lazy
+         nachgeladen - ohne Login kein Netz-Request. -->
+    <script src="js/shared/atproto-store.js?v=3"></script>
+
+    <script src="js/host/state.js?v=3"></script>
+    <script src="js/host/cartridge.js?v=2"></script>
+    <script src="js/host/tables.js?v=6"></script>
+    <script src="js/host/auto-tables.js?v=4"></script>
+    <script src="js/host/main.js?v=10"></script>
+</body>
+</html>

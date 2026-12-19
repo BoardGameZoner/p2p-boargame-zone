@@ -1,0 +1,1201 @@
+/* ============================================================
+   css/theme.css - Discord-inspireiertes Dark-Theme
+   Gilt fuer host.html und guest.html (beide laden diese Datei).
+
+   Farbwelt nach Discord:
+     Rail (Serverleiste)  #1e1f22
+     Panels / Sidebar     #2b2d31
+     Content-Hintergrund  #313338
+     Karten / Hover       #35373c / #3f4147
+     Blurple (Aktionen)   #5865F2
+     Text                 #dbdee1 / #f2f3f5, gedimmt #949ba4
+
+   REGEL: #stage (GWT-Render-Target) darf hier NIEMALS
+   angesprochen werden - auch nicht per CSS-Selektor.
+   ============================================================ */
+
+:root {
+    --bg-rail: #1e1f22;
+    --bg-side: #2b2d31;
+    --bg-main: #313338;
+    --bg-card: #35373c;
+    --bg-hover: #3f4147;
+    --bg-input: #1e1f22;
+    --border: #3f4147;
+    --text: #dbdee1;
+    --text-strong: #f2f3f5;
+    --text-muted: #949ba4;
+    --blurple: #5865f2;
+    --blurple-hover: #4752c4;
+    --green: #23a55a;
+    --yellow: #f0b232;
+    --red: #f23f43;
+    --link: #00a8fc;
+}
+
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    display: flex;
+    min-height: 100vh;
+    background: var(--bg-rail);
+    color: var(--text);
+    font-family: 'gg sans', 'Noto Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    line-height: 1.5;
+}
+
+/* Discord-aehnliche schmale Scrollbars */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: var(--bg-rail); border-radius: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+
+/* ============================================================
+   Server-Rail links (Discord-Stil): die eigene Instanz, alle im
+   Browser gespeicherten Server, dann der +-Knopf.
+   Verwaltung: js/shared/servers.js
+   ============================================================ */
+.rail {
+    position: sticky;
+    top: 0;
+    align-self: flex-start;
+    height: 100vh;
+    width: 72px;
+    flex-shrink: 0;
+    background: var(--bg-rail);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding-top: 14px;
+    overflow-y: auto;
+    z-index: 30;
+}
+.rail-item {
+    position: relative;
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: var(--bg-main);
+    color: var(--text-strong);
+    font-size: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: border-radius .18s ease, background .18s ease;
+}
+.rail-item:hover,
+.rail-item.active {
+    border-radius: 16px;
+    background: var(--blurple);
+}
+/* Weisser Marker an der Rail-Kante (idle klein, Hover mittel, aktiv gross) */
+.rail-item::before {
+    content: '';
+    position: absolute;
+    left: -12px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 4px;
+    height: 0;
+    background: #fff;
+    border-radius: 0 4px 4px 0;
+    transition: height .18s ease;
+}
+.rail-item:hover::before { height: 20px; }
+.rail-item.active::before { height: 40px; }
+.rail-item.add {
+    background: transparent;
+    border: 2px dashed var(--bg-hover);
+    color: var(--text-muted);
+    font-size: 24px;
+}
+/* Logo des eigenen Servers in der Rail (Hover-Effekte treffen den
+   Button, nicht das Bild -> pointer-events aus) */
+.rail-logo {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+    /* An die Form des Buttons binden: .rail-item clippt nicht (overflow
+       visible, wegen des Entfernen-Knopfes) - ohne das ragen die Ecken
+       des quadratischen clan.png aus dem Kreis heraus. inherit folgt dem
+       Zustand des Buttons: 50% (rund) -> 16px (Hover/Aktiv). */
+    border-radius: inherit;
+}
+.rail-item.add:hover {
+    background: var(--bg-main);
+    border-color: var(--green);
+    color: var(--green);
+}
+.rail-item.add:disabled { cursor: not-allowed; }
+.rail-item.add:disabled:hover {
+    background: transparent;
+    border-color: var(--bg-hover);
+    color: var(--text-muted);
+}
+.rail-sep {
+    width: 32px;
+    height: 2px;
+    background: var(--bg-hover);
+    border-radius: 1px;
+    margin: 2px 0;
+}
+/* Dynamische Eintraege (im Browser gespeicherte Server): Hover macht
+   den roten Entfernen-Knopf sichtbar - wechselt NICHT, klickt man
+   daneben. */
+.rail-item.server { overflow: visible; }
+.rail-letter {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--text-strong);
+    line-height: 1;
+    pointer-events: none;
+}
+.rail-x {
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--red, #ed4245);
+    color: #fff;
+    font-size: 13px;
+    line-height: 18px;
+    text-align: center;
+    opacity: 0;
+    transition: opacity .15s ease;
+    cursor: pointer;
+    z-index: 1;
+}
+.rail-item.server:hover .rail-x,
+.rail-item.server:focus-within .rail-x { opacity: 1; }
+.rail-x:hover { filter: brightness(1.15); }
+
+/* ============================================================
+   Eingabe-Panel hinter dem + der Rail (Discord-Stil).
+   position:fixed, denn .rail haelt overflow-y:auto und wuerde
+   ein absolutes Kind abschneiden.
+   ============================================================ */
+.server-pop {
+    position: fixed;
+    left: 84px;                    /* Rail 72px + 12px Luft */
+    top: 60px;
+    z-index: 60;
+    width: 300px;
+    max-width: calc(100vw - 96px);
+    background: var(--bg-main);
+    border: 1px solid var(--bg-hover);
+    border-radius: 8px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, .45);
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.server-pop[hidden] { display: none; }
+.sp-head {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text-strong);
+}
+.server-pop input.sp-input {        /* .server-pop + Attribut noetig gegen
+                                      input[type=text] { text-transform:
+                                      uppercase; width: 150px } weiter unten */
+    width: 100%;
+    padding: 8px 10px;
+    background: var(--bg-rail);
+    border: 1px solid var(--bg-hover);
+    border-radius: 4px;
+    color: var(--text-strong);
+    font-size: 14px;
+    text-transform: none;           /* URLs sind case-sensitiv im Pfad! */
+    outline: none;
+}
+.sp-input:focus { border-color: var(--blurple); }
+.sp-err { font-size: 12px; color: #ed4245; }
+.sp-hint { font-size: 11px; color: var(--text-muted); line-height: 1.45; }
+.sp-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.sp-btn {
+    padding: 7px 14px;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.sp-btn.ghost {
+    background: transparent;
+    color: var(--text-muted);
+    border-color: var(--bg-hover);
+}
+.sp-btn.ghost:hover { color: var(--text-strong); background: var(--bg-hover); }
+.sp-btn.primary { background: var(--blurple); color: #fff; }
+.sp-btn.primary:hover { filter: brightness(1.12); }
+
+/* ============================================================
+   Content-Bereich + Discord-Kopfleiste
+   ============================================================ */
+.content {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-main);
+}
+.topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    min-height: 48px;
+    padding: 4px 18px;
+    background: var(--bg-main);
+    box-shadow: 0 1px 0 rgba(0, 0, 0, .25), 0 1.5px 0 rgba(0, 0, 0, .06);
+}
+.topbar-title {
+    margin: 0;
+    font-size: 1.05em;
+    font-weight: 700;
+    color: var(--text-strong);
+}
+/* Domain-Anteil des Wortmarks - Cyan wie ein Link (Semantik: .zone) */
+.topbar-title .accent { color: var(--link); }
+.topbar-logo {
+    display: block;
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+}
+/* Seiten-Badge (Mitspieler/Host) neben dem Wortmark */
+.topbar-badge {
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: .66em;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .6px;
+    color: #fff;
+    flex-shrink: 0;
+}
+.badge-guest { background: var(--blurple); }
+.badge-host { background: var(--green); }
+.topbar-sub {
+    color: var(--text-muted);
+    font-size: .85em;
+}
+/* Sprachwahl + Name-Chip (index.html/host.html) – rechtsbündige Gruppe
+   in der Topbar. Der Chip rendert den localStorage-Namen (identity-
+   chip.js) und öffnet das Dropdown "Identität ändern/Ausloggen"; die
+   EINGABE selbst liegt zentral auf login.html - das Namensfeld
+   entfiel. */
+.topbar-tools {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.identity-wrap {
+    position: relative;      /* Anker fuer das Dropdown */
+}
+.identity-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 180px;
+    padding: 5px 10px;
+    border: 1px solid var(--bg-hover);
+    border-radius: 14px;
+    background: var(--bg-main);
+    color: var(--text);
+    font-size: .8em;
+    cursor: pointer;
+    text-transform: none;
+}
+.identity-chip:hover { border-color: var(--text-muted); }
+.identity-chip:focus-visible { outline: 2px solid var(--blurple); outline-offset: 1px; }
+.identity-chip .id-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--green);   /* gruen = JWT vorhanden */
+    flex-shrink: 0;
+}
+.identity-chip .id-dot[hidden] { display: none; }
+.identity-chip .id-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.identity-pop {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 40;
+    min-width: 220px;
+    background: var(--bg-main);
+    border: 1px solid var(--bg-hover);
+    border-radius: 8px;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+/* hidden ist ein Attribut, kein Inline-Style - ohne diese Zeile
+   gewinnt display:flex und das Dropdown waere IMMER offen. */
+.identity-pop[hidden] { display: none; }
+.identity-pop .id-status {
+    font-size: .75em;
+    color: var(--text-muted);
+    padding: 4px 8px 6px;
+    border-bottom: 1px solid var(--bg-hover);
+    margin-bottom: 2px;
+    word-break: break-all;
+}
+.identity-pop button {
+    text-align: left;
+    padding: 7px 8px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text);
+    font-size: .8em;
+    cursor: pointer;
+}
+.identity-pop button:hover { background: var(--bg-hover); }
+.identity-pop #identityLogout { color: var(--red); }
+.lang-select {
+    padding: 4px 8px;
+    border: 1px solid var(--bg-hover);
+    border-radius: 4px;
+    background: var(--bg-main);
+    color: var(--text-muted);
+    font-size: .78em;
+    cursor: pointer;
+}
+.lang-select:hover { color: var(--text); border-color: var(--text-muted); }
+.lang-select:focus-visible { outline: 2px solid var(--blurple); outline-offset: 1px; }
+
+/* Link zur Auswertungsseite games.html in der Topbar */
+.topbar-link {
+    padding: 4px 8px;
+    border: 1px solid var(--bg-hover);
+    border-radius: 4px;
+    color: var(--text-muted);
+    font-size: .78em;
+    text-decoration: none;
+    white-space: nowrap;
+}
+.topbar-link:hover { color: var(--text); border-color: var(--text-muted); }
+.topbar-link:focus-visible { outline: 2px solid var(--blurple); outline-offset: 1px; }
+.wrap {
+    width: 100%;
+    max-width: 1040px;
+    flex-shrink: 0;
+    margin: 0 auto;
+    padding: 20px 24px 48px;
+}
+
+/* ============================================================
+   Bausteine: Boxen, Ueberschriften, Eingaben, Buttons, Log
+   ============================================================ */
+.box {
+    background: var(--bg-side);
+    border-radius: 8px;
+    padding: 16px 18px;
+    margin-bottom: 16px;
+}
+.box h3 {
+    margin: 0 0 10px;
+    font-size: .78em;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .4px;
+    color: var(--text-muted);
+}
+.section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+}
+.section-head h3 { margin: 0; }
+.box .section-head:not(:first-child) { margin-top: 16px; }
+
+input[type=text] {
+    font-size: 1em;
+    text-transform: uppercase;
+    width: 150px;
+    padding: 9px 10px;
+    background: var(--bg-input);
+    border: 1px solid var(--bg-input);
+    border-radius: 4px;
+    color: var(--text);
+    outline: none;
+}
+input[type=text]:focus { border-color: var(--blurple); }
+input[type=text]::placeholder { color: var(--text-muted); }
+input[type=file] { color: var(--text-muted); font-size: .9em; }
+
+button {
+    font: inherit;
+    cursor: pointer;
+    border: none;
+    border-radius: 4px;
+    background: var(--bg-hover);
+    color: var(--text-strong);
+    padding: 9px 15px;
+    transition: background .15s ease;
+}
+button:hover { background: #6d6f78; }
+button:disabled { opacity: .55; cursor: not-allowed; }
+button:disabled:hover { background: var(--bg-hover); }
+
+/* ------------------------------------------------------------
+   AUTO-Modus (host.html): Toggle + Anzahl freier Tische
+   ------------------------------------------------------------ */
+.auto-bar {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    margin: 0 0 10px;
+}
+.auto-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: .88em;
+    font-weight: 700;
+    color: var(--text-strong);
+    cursor: pointer;
+    user-select: none;
+}
+.auto-toggle input {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    accent-color: var(--blurple);
+    cursor: pointer;
+}
+.auto-count {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: .8em;
+    color: var(--text-muted);
+}
+.auto-count input[type=number] {
+    width: 56px;
+    padding: 4px 6px;
+    font-size: 1em;
+    text-align: center;
+    background: var(--bg-input);
+    border: 1px solid var(--bg-hover);
+    border-radius: 4px;
+    color: var(--text-strong);
+}
+.auto-count input[type=number]:focus {
+    border-color: var(--blurple);
+    outline: none;
+}
+.auto-count input[type=number]:disabled {
+    opacity: .45;
+    cursor: not-allowed;
+}
+.auto-status {
+    font-size: .78em;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+/* Primaeaktionen (Tisch oeffnen, Resume/Takeover) */
+#btnNewTable,
+#btnResume,
+#btnTakeover {
+    background: var(--blurple);
+    color: #fff;
+}
+#btnNewTable:hover,
+#btnResume:hover,
+#btnTakeover:hover {
+    background: var(--blurple-hover);
+}
+
+#zipStatus {
+    margin-left: 10px;
+    color: var(--text-muted);
+    font-size: .9em;
+}
+/* L1-Zertifikats-Badges (Host-ZIP-Status, Galerie, Tischzeile) */
+.zip-cert, .cart-cert, .r-cert {
+    font-weight: 700;
+    white-space: nowrap;
+}
+.zip-cert.yes, .cart-cert.yes, .r-cert.yes { color: var(--green); }
+.zip-cert.no, .cart-cert.no, .r-cert.no { color: var(--yellow); }
+.zip-cert { font-size: .85em; }
+.r-cert { font-size: .9em; }
+.cart-cert { font-size: 1em; }
+.hint {
+    color: var(--text-muted);
+    font-size: .85em;
+    margin-top: 10px;
+}
+
+#log {
+    background: var(--bg-rail);
+    color: #b5bac1;
+    padding: 10px 12px;
+    height: 160px;
+    overflow-y: auto;
+    font-family: Consolas, 'Courier New', monospace;
+    font-size: .82em;
+    border-radius: 6px;
+}
+#log div { padding: 1px 0; word-break: break-word; }
+
+/* Statuszeile (nur guest.html) */
+#joinStatus {
+    margin-top: 10px;
+    padding: 8px 12px;
+    background: var(--bg-rail);
+    border-left: 3px solid var(--blurple);
+    border-radius: 4px;
+    font-size: .9em;
+    color: var(--text);
+}
+
+/* ============================================================
+   Gast: Cartridge-Galerie (nur Spieltypen, keine Tische)
+   ============================================================ */
+#cartridgeGallery {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+.cart-card {
+    width: 150px;
+    padding: 10px;
+    background: var(--bg-card);
+    border: 2px solid transparent;
+    border-radius: 10px;
+    color: var(--text);
+    text-align: center;
+    transition: transform .15s ease, border-color .15s ease, background .15s ease;
+}
+.cart-card:hover {
+    background: var(--bg-hover);
+    transform: translateY(-2px);
+}
+.cart-card.selected { border-color: var(--blurple); }
+.cart-card img,
+.cart-card .cart-noicon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 88px;
+    object-fit: contain;
+    border-radius: 6px;
+    background: var(--bg-rail);
+    font-size: 2.4em;
+}
+.cart-name {
+    display: block;
+    margin-top: 8px;
+    font-weight: 700;
+    font-size: .9em;
+    color: var(--text-strong);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.cart-meta {
+    display: block;
+    margin-top: 2px;
+    font-size: .76em;
+    color: var(--text-muted);
+}
+.cart-meta .run { color: var(--yellow); font-weight: 600; }
+
+#noGames {
+    color: var(--text-muted);
+    font-style: italic;
+    margin-top: 8px;
+    font-size: .9em;
+}
+
+/* ============================================================
+   Gast: Filter-Chips + aktive Cartridge-Auswahl
+   ============================================================ */
+.chips { display: flex; gap: 6px; }
+.chip {
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-size: .78em;
+    font-weight: 600;
+    background: var(--bg-rail);
+    color: var(--text-muted);
+}
+.chip:hover { background: var(--bg-hover); color: var(--text); }
+.chip.active { background: var(--blurple); color: #fff; }
+.chip.active:hover { background: var(--blurple-hover); color: #fff; }
+
+.filter-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: var(--blurple);
+    color: #fff;
+    font-size: .8em;
+    font-weight: 600;
+}
+.filter-tag .x { cursor: pointer; opacity: .8; font-weight: 700; }
+.filter-tag .x:hover { opacity: 1; }
+
+/* ============================================================
+   Gast: Tischliste (konkrete Tische)
+   ============================================================ */
+.room-list {
+    list-style: none;
+    margin: 10px 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.room-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--bg-card);
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding: 8px 12px;
+    transition: background .12s ease;
+}
+.room-row:hover { background: var(--bg-hover); }
+.room-row.running { opacity: .75; }
+.room-row .r-code {
+    min-width: 66px;
+    font-family: Consolas, 'Courier New', monospace;
+    font-size: 1.15em;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: var(--link);
+}
+.room-row .r-name {
+    font-weight: 600;
+    font-size: .92em;
+    color: var(--text-strong);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.room-row .r-meta {
+    margin-left: auto;
+    font-size: .8em;
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+.room-row .badge {
+    font-size: .75em;
+    font-weight: 700;
+    color: var(--yellow);
+    white-space: nowrap;
+}
+.room-row .btn-join {
+    background: var(--blurple);
+    color: #fff;
+    padding: 5px 12px;
+    font-size: .8em;
+}
+.room-row .btn-join:hover { background: var(--blurple-hover); }
+.room-empty {
+    list-style: none;
+    padding: 6px 2px;
+    color: var(--text-muted);
+    font-style: italic;
+    font-size: .9em;
+}
+
+/* ============================================================
+   Gast: Spielbuehne der JS-Cartridges (.game-surface in #stage,
+   s. js/guest/surface.js) - dunkle Theme-Farben fuer die
+   Spiel-UI, die Cartridges mit hellen Standardfarben bauen.
+   ============================================================ */
+.game-surface { color: var(--text); }
+.game-surface h4,
+.game-surface h5 { color: var(--text-strong); }
+.game-surface #seatInfo { color: var(--text-muted) !important; }
+
+/* ============================================================
+   Host: Tischliste
+   ============================================================ */
+#tableList {
+    margin-top: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.tableRow {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    background: var(--bg-card);
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding: 9px 12px;
+    transition: background .12s ease;
+}
+.tableRow:hover { background: var(--bg-hover); }
+.tableRow .code {
+    min-width: 90px;
+    font-family: Consolas, 'Courier New', monospace;
+    font-size: 1.4em;
+    font-weight: 700;
+    letter-spacing: 3px;
+    color: var(--link);
+}
+.tableRow .players {
+    color: var(--text-muted);
+    font-size: .9em;
+}
+.tableRow button {
+    margin-left: auto;
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    padding: 5px 10px;
+    font-size: .8em;
+}
+.tableRow button:hover {
+    background: var(--red);
+    border-color: var(--red);
+    color: #fff;
+}
+#tableList em {
+    color: var(--text-muted);
+    font-style: italic;
+    font-size: .9em;
+}
+
+/* ============================================================
+   Chat-Leiste (guest + host): rechte Overlay-Leiste mit den
+   Tabs Global / Tisch / Direkt und Unread-Zaehlern (kein Ton).
+   ============================================================ */
+.chat-toggle {
+    position: relative;
+    padding: 6px 10px;
+    font-size: .9em;
+    line-height: 1;
+}
+.chat-toggle.active { background: var(--blurple); color: #fff; }
+.chat-badge {
+    position: absolute;
+    top: -5px;
+    right: -6px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: var(--red);
+    color: #fff;
+    font-size: .62em;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.chat-count {
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: var(--red);
+    color: #fff;
+    font-size: .68em;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.chat-panel {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 330px;
+    max-width: 100vw;
+    background: var(--bg-side);
+    border-left: 1px solid var(--border);
+    box-shadow: -8px 0 24px rgba(0, 0, 0, .35);
+    display: flex;
+    flex-direction: column;
+    z-index: 60;
+}
+.chat-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 10px 8px;
+    border-bottom: 1px solid var(--border);
+}
+.chat-tabs { display: flex; gap: 4px; flex: 1; }
+.chat-tabs button {
+    flex: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 5px 8px;
+    font-size: .78em;
+    font-weight: 600;
+    background: var(--bg-rail);
+    color: var(--text-muted);
+    border-radius: 4px;
+}
+.chat-tabs button:hover { background: var(--bg-hover); color: var(--text); }
+.chat-tabs button.active { background: var(--blurple); color: #fff; }
+.chat-tabs button.active:hover { background: var(--blurple-hover); color: #fff; }
+.chat-close {
+    padding: 4px 9px;
+    font-size: .8em;
+    background: transparent;
+    color: var(--text-muted);
+}
+.chat-close:hover { background: var(--bg-hover); color: var(--text); }
+.chat-roombar {
+    display: flex;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+}
+.chat-roombar select {
+    flex: 1;
+    font-size: .8em;
+    padding: 5px 8px;
+    background: var(--bg-input);
+    border: 1px solid var(--bg-input);
+    border-radius: 4px;
+    color: var(--text);
+}
+.chat-contacts {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+    max-height: 40%;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.chat-contacts-head {
+    font-size: .72em;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .4px;
+    color: var(--text-muted);
+    margin-bottom: 2px;
+}
+.chat-contact {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 6px 8px;
+    font-size: .85em;
+    text-align: left;
+    background: var(--bg-card);
+    color: var(--text);
+    border-radius: 4px;
+}
+.chat-contact:hover { background: var(--bg-hover); color: var(--text-strong); }
+.chat-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--green);
+    flex: none;
+}
+.chat-contact-name {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.chat-body {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px;
+}
+.chat-empty {
+    color: var(--text-muted);
+    font-style: italic;
+    font-size: .85em;
+    margin: auto 0;
+    text-align: center;
+}
+.chat-dmhead {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+    margin: -2px 0 4px;
+}
+.chat-back {
+    padding: 3px 9px;
+    font-size: .85em;
+    background: var(--bg-rail);
+    color: var(--text);
+}
+.chat-back:hover { background: var(--bg-hover); }
+.chat-dmwho { font-weight: 700; font-size: .9em; color: var(--text-strong); }
+.chat-msg {
+    max-width: 88%;
+    background: var(--bg-card);
+    border-radius: 10px 10px 10px 2px;
+    padding: 6px 10px;
+    align-self: flex-start;
+}
+.chat-msg.mine {
+    align-self: flex-end;
+    background: var(--blurple);
+    color: #fff;
+    border-radius: 10px 10px 2px 10px;
+}
+.chat-msg.system {
+    align-self: center;
+    background: transparent;
+    padding: 2px 0;
+    color: var(--text-muted);
+    font-size: .78em;
+    font-style: italic;
+    max-width: 100%;
+    text-align: center;
+}
+.chat-meta {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    margin-bottom: 2px;
+}
+.chat-who { font-size: .74em; font-weight: 700; color: var(--link); }
+.chat-msg.mine .chat-who { color: rgba(255, 255, 255, .85); }
+.chat-when { font-size: .68em; color: var(--text-muted); }
+.chat-msg.mine .chat-when { color: rgba(255, 255, 255, .65); }
+.chat-text {
+    font-size: .88em;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+.chat-input {
+    display: flex;
+    gap: 6px;
+    padding: 10px;
+    border-top: 1px solid var(--border);
+}
+.chat-input input {
+    flex: 1;
+    width: auto;
+    font-size: .88em;
+    text-transform: none;
+    padding: 8px 10px;
+    background: var(--bg-input);
+    border: 1px solid var(--bg-input);
+    border-radius: 4px;
+    color: var(--text);
+    outline: none;
+}
+.chat-input input:focus { border-color: var(--blurple); }
+.chat-input button {
+    padding: 8px 12px;
+    background: var(--blurple);
+    color: #fff;
+}
+.chat-input button:hover { background: var(--blurple-hover); }
+
+/* ============================================================
+   Plattform-Lobby (guest.html #lobbyArea): Spielerliste mit
+   Bereitschafts-Status, Infozeile und Aktionen. Die Cartridge
+   bringt nur noch ihre Spiel-UI mit.
+   ============================================================ */
+.lobby-where {
+    margin-left: auto;
+    font-size: .78em;
+    color: var(--text-muted);
+}
+/* Optionaler AT-Proto-Login (atproto-store.js): "Login (optional)"
+   -> oeffnet login.html, nach dem Login der Name. Ohne Konfig in
+   config.js per [hidden] komplett aus dem Layout. */
+.lobby-auth {
+    font-size: .78em;
+    font-weight: 700;
+    color: var(--text-muted);
+    background: var(--bg-rail);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 3px 10px;
+    cursor: pointer;
+}
+.lobby-auth:hover {
+    color: var(--text-strong);
+    border-color: var(--blurple);
+}
+.lobby-auth[hidden] { display: none; }
+.lobby-players {
+    list-style: none;
+    margin: 0 0 8px;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.lobby-player {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--bg-rail);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-size: .9em;
+}
+.lobby-player.me { border-color: var(--blurple); }
+.lobby-player.away { opacity: .65; }
+.lobby-name {
+    flex: 1;
+    font-weight: 700;
+    color: var(--text-strong);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.lobby-state {
+    font-size: .8em;
+    color: var(--text-muted);
+}
+.lobby-player.ready .lobby-state { color: var(--green); }
+/* Endergebnis der letzten Runde (Platz + Punkte) am Zeilenende */
+.lobby-result {
+    font-size: .78em;
+    font-weight: 700;
+    color: var(--text-strong);
+    background: var(--bg-rail);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 2px 8px;
+    white-space: nowrap;
+}
+.lobby-conn {
+    font-size: .78em;
+    color: var(--red);
+}
+.lobby-empty {
+    color: var(--text-muted);
+    font-style: italic;
+    font-size: .88em;
+}
+.lobby-info {
+    font-size: .85em;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+}
+.lobby-actions {
+    display: flex;
+    gap: 8px;
+}
+
+/* Spieloptionen (guest.html #lobbySettings, js/guest/lobby.js):
+   eine Zeile je Option - Checkbox + optionaler Wert-Auswahl */
+.lobby-settings {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 8px;
+}
+.lobby-opt-head {
+    font-size: .85em;
+    font-weight: 700;
+    color: var(--text-strong);
+}
+.lobby-opt-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--bg-rail);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-size: .9em;
+}
+.lobby-opt-label {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    color: var(--text-strong);
+    min-width: 0;
+}
+.lobby-opt-label span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.lobby-opt-select {
+    max-width: 45%;
+}
+
+/* ============================================================
+   Plattform-Toast (guest.html #toastHost, js/shared/toast.js)
+   Steckt im #gameHost-Wrapper -> im nativen Vollbild sichtbar.
+   ============================================================ */
+#toastHost {
+    position: fixed;
+    top: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 95; /* ueber Vollbild-Overlay (90) und fs-Button (45) */
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    align-items: center;
+    pointer-events: none; /* Klicks faellen durch aufs Spielfeld */
+    max-width: min(92vw, 480px);
+}
+.bgz-toast {
+    background: var(--bg-elev, #2a2b2e);
+    color: var(--text);
+    border: 1px solid var(--border, #444);
+    border-radius: 8px;
+    padding: 9px 14px;
+    font-size: .9em;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, .45);
+    opacity: 0;
+    transform: translateY(-8px);
+    transition: opacity .25s ease, transform .25s ease;
+    text-align: center;
+}
+.bgz-toast.show {
+    opacity: 1;
+    transform: translateY(0);
+}
+.bgz-toast.warn { border-color: var(--yellow, #d9a406); }
+.bgz-toast.error { border-color: var(--red, #e0483e); }

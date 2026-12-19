@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <!-- Mobile: Viewport auf Device-Breite (sonst rendert iOS/Android
+         mit ~980px Virtual-Viewport und zoomt heraus). viewport-fit=cover
+         erlaubt env(safe-area-inset-*) in css/mobile.css. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title data-i18n="doc.title">boardgame.zone – Mitspieler</title>
+    <link rel="icon" type="image/png" href="img/logo.png">
+    <!-- Identitaets-Redirect: OHNE Namen geht es zur zentralen
+         Identitaetsseite (login.html). ?next= merkt sich den Rueckweg;
+         login.html prueft bei der Rueckkehr (Whitelist: nur eigener
+         Origin + eigene Seiten). Steht IMMER vor dem App-Laden, damit
+         kein Frame der Lobby ohne Namen aufblitzt. -->
+    <script>
+        (function () {
+            try {
+                if (!localStorage.getItem('p2p_player_name')) {
+                    location.replace('login.html?next=' +
+                        encodeURIComponent(location.pathname + location.search));
+                }
+            } catch (e) {
+                /* localStorage nicht nutzbar - die Plattform braucht
+                   ihn ohnehin (Sitzungen, Namen), also kein Redirect */
+            }
+        })();
+    </script>
+    <link rel="stylesheet" href="css/theme.css?v=15">
+    <!-- Nur die Einstiegsseite laedt mobile.css (Galerie-Carousel,
+         Vollbild, Responsive-Regeln) - host.html bleibt bewusst Desktop. -->
+    <link rel="stylesheet" href="css/mobile.css?v=2">
+</head>
+<body>
+    <!-- Server-Rail (Discord-Stil): die eigene Instanz an erster Stelle,
+         danach alle im Browser gespeicherten Server. Ein Klick auf einen
+         fremden Eintrag navigiert zur Basis-URL dieses Systems - jedes
+         System ist in sich vollstaendig (Web + /signaling), deshalb ist
+         ein Reload der ganze Wechsel. Verwaltung: js/shared/servers.js -->
+    <nav class="rail" aria-label="Server-Uebersicht">
+        <button type="button" class="rail-item active" id="railSelf"
+                title="boardgame.zone">
+            <img class="rail-logo" src="img/logo.png" alt="boardgame.zone">
+        </button>
+        <!-- Dynamische Eintraege (gespeicherte Server) haengen servers.js
+             VOR der Trennlinie ein. -->
+        <div class="rail-sep"></div>
+        <button type="button" class="rail-item add" id="railAdd"
+                data-i18n-title="rail.addTitle"
+                title="Server hinzufügen">＋</button>
+    </nav>
+
+    <!-- Eingabe-Panel hinter dem "+" (js/shared/servers.js). Fixed statt
+         absolut, weil .rail overflow-y:auto haette es sonst abgeschnitten. -->
+    <div class="server-pop" id="serverPop" hidden>
+        <div class="sp-head" data-i18n="rail.addHead">Server zur Liste hinzufügen</div>
+        <input type="text" id="serverUrl" class="sp-input" spellcheck="false"
+               autocomplete="off" autocapitalize="off"
+               data-i18n-placeholder="rail.addPlaceholder"
+               placeholder="https://…">
+        <div class="sp-err" id="serverErr" hidden></div>
+        <div class="sp-hint" data-i18n="rail.addHint"></div>
+        <div class="sp-actions">
+            <button type="button" class="sp-btn ghost" id="serverCancel"
+                    data-i18n="rail.addCancel">Abbrechen</button>
+            <button type="button" class="sp-btn primary" id="serverOk"
+                    data-i18n="rail.addOk">Hinzufügen</button>
+        </div>
+    </div>
+
+    <div class="content">
+        <header class="topbar">
+            <img class="topbar-logo" src="img/logo.png" alt="">
+            <h1 class="topbar-title">boardgame<span class="accent">.zone</span></h1>
+            <span class="topbar-badge badge-guest" data-i18n="ui.badgeGuest">Mitspieler</span>
+            <span class="topbar-sub" data-i18n="ui.subtitle">Cartridge wählen und beitreten</span>
+            <div class="topbar-tools">
+                <button type="button" id="chatToggle" class="chat-toggle"
+                        data-i18n-title="chat.openTitle" title="Chat öffnen">💬<span
+                        class="chat-badge" id="chatBadge" style="display:none;"></span></button>
+                <!-- Name-Chip (js/shared/identity-chip.js): Anzeige des
+                     localStorage-Namens + Zugang zu login.html (Identitaet
+                     aendern/Ausloggen). Die EINGABE liegt auf login.html. -->
+                <div class="identity-wrap">
+                    <button type="button" id="identityChip" class="identity-chip"
+                            data-i18n-title="ident.title" title="Identität &amp; Name"
+                            aria-haspopup="menu" aria-expanded="false">
+                        <span class="id-dot" id="identityDot" hidden></span>
+                        <span class="id-name" id="identityName">…</span>
+                    </button>
+                    <div class="identity-pop" id="identityPop" hidden>
+                        <div class="id-status" id="identityStatus"></div>
+                        <button type="button" id="identityEdit" role="menuitem"></button>
+                        <button type="button" id="identityLogout" role="menuitem" hidden></button>
+                    </div>
+                </div>
+                <!-- Auswertungsseite (nur lesbare PDS-Daten, kein Login) -->
+                <a class="topbar-link" href="games.html"
+                   data-i18n="games.link" data-i18n-title="games.linkTitle"
+                   title="Rundenübersicht &amp; Statistik">📊 Spiele</a>
+                <select id="langSelect" class="lang-select" data-i18n-aria="ui.langLabel" aria-label="Sprache">
+                    <option value="de">Deutsch</option>
+                    <option value="en">English</option>
+                    <option value="fr">Français</option>
+                    <option value="es">Español</option>
+                </select>
+            </div>
+        </header>
+
+        <div class="wrap">
+            <!-- Cartridge-Galerie + Tischliste (Daten kommen als ROOM_LIST
+                 vom Signaling-Server, s. js/guest/room-browser.js). -->
+            <div class="box" id="gameBrowser">
+                <div class="section-head">
+                    <h3 data-i18n="ui.headGallery">Cartridge-Galerie</h3>
+                </div>
+                <!-- translate="no": Spielnamen/Cover sind Originalinhalt der
+                     Cartridge und werden vom Browser NICHT uebersetzt (die
+                     Plattform lokalisiert nur ihren eigenen Rahmen via i18n) -->
+                <div id="cartridgeGallery" translate="no"></div>
+                <div id="noGames" data-i18n="ui.noGames" style="display:none;">Noch keine Spiele – ein Host muss eine ZIP einlegen und einen Tisch eröffnen.</div>
+
+                <div class="section-head">
+                    <h3 data-i18n="ui.headTables">Offene Tische</h3>
+                    <div class="chips" id="tableFilter">
+                        <button type="button" data-filter="join" data-i18n="chip.join" class="chip active">Mit Spielern</button>
+                        <button type="button" data-filter="free" data-i18n="chip.free" class="chip">Frei</button>
+                        <button type="button" data-filter="running" data-i18n="chip.running" class="chip">Läuft gerade</button>
+                    </div>
+                </div>
+                <div id="activeCartridge" class="filter-tag" translate="no" style="display:none;"></div>
+                <ul id="roomList" class="room-list" translate="no"></ul>
+            </div>
+
+            <!-- Statuszeile (Beitritt/Resume/Fehler) – frueher in der
+                 aufgeloesten "Raum-Code"-Box; setStatus() toggelt die
+                 Box direkt (display none/block). -->
+            <div id="joinStatus" class="box" style="display:none;"></div>
+
+            <!-- Plattform-Lobby (js/guest/lobby.js): Spielerliste,
+                 Bereitschaft, Verlassen - solange beigetreten und das
+                 Spiel noch nicht laeuft. Ersetzt die frueher cartridge-
+                 eigene Lobby-Anzeige (LOBBY-Stand kommt als 'bgz-lobby'
+                 Event aus webrtc-signaling.js). -->
+            <!-- translate="no": Spielname, Spielernamen und Cartridge-Texte
+                 (Optionen) sind Originalinhalt - kein Browser-Translation -->
+            <div id="lobbyArea" class="box" translate="no" style="display:none;">
+                <div class="section-head">
+                    <h3 data-i18n="lobby.head">Lobby</h3>
+                    <!-- Optionaler AT-Proto-Login (js/guest/lobby.js ->
+                         js/shared/atproto-store.js). Ohne Konfig in
+                         config.js bleibt der Knopf verborgen. -->
+                    <button type="button" id="lobbyAuth" class="lobby-auth" hidden></button>
+                    <span id="lobbyWhere" class="lobby-where"></span>
+                </div>
+                <ul id="lobbyPlayers" class="lobby-players"></ul>
+                <div id="lobbyInfo" class="lobby-info"></div>
+                <!-- Settings-Slot (Phase 2): schema-gesteuerte Vorkonfiguration -->
+                <div id="lobbySettings" class="lobby-settings" style="display:none;"></div>
+                <div class="lobby-actions">
+                    <button type="button" id="lobbyReady" data-i18n="lobby.btnReady">✅ Startbereit melden</button>
+                    <button type="button" id="lobbyLeave" data-i18n="lobby.btnLeave">🚪 Tisch verlassen</button>
+                </div>
+            </div>
+
+            <!-- Spielbereich: #stage ist die Buehne FUER ALLE Spiele
+                 (GWT-Cartridges haengen ihr Canvas direkt an,
+                 JS-Cartridges bekommen ihren Container ueber
+                 bgzSurface(), js/guest/surface.js). Unter einem
+                 Wrapper, der im Vollbild-Modus
+                 (css/mobile.css .game-host.fs-active) das gesamte
+                 Spielfeld als einen Block ausblaendet. Der Wrapper ist
+                 im Normalfall ein schlichter Block -> Layout identisch
+                 zu vorher; #stage selbst wird nie per Selektor/
+                 innerHTML angesprochen (Regel s. theme.css). -->
+            <div id="gameHost" class="game-host">
+                <!-- Hier hinein laedt sich das Spiel per WebRTC vom Host! -->
+                <div id="stage"></div>
+
+                <!-- Plattform-Toast (js/shared/toast.js): steckt IM
+                     Wrapper, damit er auch im nativen Vollbild
+                     (Top-Layer) sichtbar bleibt. -->
+                <div id="toastHost"></div>
+
+                <!-- Vollbild-Schalter: steckt IM Wrapper, damit er auch im
+                     nativen Vollbild (Top-Layer) erreichbar bleibt. Sichtbar
+                     schaltet ihn fullscreen.js nur, wenn ein Spiel laeuft. -->
+                <button type="button" id="fsToggle" class="fs-toggle" hidden>⛶</button>
+            </div>
+
+            <div class="box">
+                <h3 data-i18n="ui.headLog">System-Log</h3>
+                <div id="log"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Chat-Leiste (global / Tisch / privat) - rechte Overlay-Leiste,
+         unabhaengig von #stage und #toastHost (js/shared/chat.js) -->
+    <aside id="chatPanel" class="chat-panel" style="display:none;">
+        <div class="chat-head">
+            <div class="chat-tabs">
+                <button type="button" data-chat-tab="global" class="active"><span
+                        data-i18n="chat.tabGlobal">Global</span><span class="chat-count"></span></button>
+                <button type="button" data-chat-tab="room"><span
+                        data-i18n="chat.tabRoom">Tisch</span><span class="chat-count"></span></button>
+                <button type="button" data-chat-tab="dm"><span
+                        data-i18n="chat.tabDm">Direkt</span><span class="chat-count"></span></button>
+            </div>
+            <button type="button" id="chatClose" class="chat-close"
+                    data-i18n-title="chat.closeTitle" title="Chat schließen">✕</button>
+        </div>
+        <div id="chatRoomBar" class="chat-roombar" style="display:none;">
+            <select id="chatRoomSelect" data-i18n-aria="chat.roomSelect" aria-label="Tisch"></select>
+        </div>
+        <div id="chatContacts" class="chat-contacts" style="display:none;"></div>
+        <div id="chatBody" class="chat-body" aria-live="polite"></div>
+        <form id="chatForm" class="chat-input" autocomplete="off">
+            <input type="text" id="chatInput" maxlength="300"
+                   data-i18n-placeholder="chat.placeholder" placeholder="Nachricht schreiben…">
+            <button type="submit" data-i18n-title="chat.sendTitle" title="Senden (Enter)">↵</button>
+        </form>
+    </aside>
+
+    <!-- ============================================================
+         SKRIPT-REIHENFOLGE (WICHTIG – beim Hinzufuegen/Ordnen beachten):
+           1. Infrastruktur  – WebRTC/Signaling-Geruest (definiert Globals)
+           2. shared/        – Log + GWT-Modul-Lader (beide Seiten)
+           3. guest/Logik    – deklariert nur Zustand und Funktionen
+                              (sessions -> gwt-game -> room-browser -> join)
+           4. main           – EINZIGE Datei mit Top-Level-Ausfuehrungen
+                              (Kanal-Patch, Join-Button, Filter-Chips,
+                              connectSignaling als LETZTES, damit alle
+                              window.on*-Callbacks aus join.js definiert
+                              sind, bevor Nachrichten eintreffen).
+         ?v= = Cache-Busting: bei Aenderungen an einer JS-Datei die
+         Version DER DATEI erhoehen, sonst liefert der Browser die
+         heuristisch "frische" Altversion aus.
+         ============================================================ -->
+    <script src="js/virtual-websocket.js?v=2"></script>
+    <script src="js/webrtc-bridge.js?v=4"></script>
+    <script src="js/webrtc-signaling.js?v=9"></script>
+
+    <script src="js/shared/config.js?v=6"></script>
+    <script src="js/shared/log.js?v=1"></script>
+    <script src="js/shared/servers.js?v=6"></script>
+    <script src="js/shared/i18n.js?v=13"></script>
+    <!-- Name-Chip in der Topbar: rendert den localStorage-Namen,
+         Status (JWT/lokal), Dropdown mit Identitaet/Ausloggen. -->
+    <script src="js/shared/identity-chip.js?v=2"></script>
+    <script src="js/shared/cert.js?v=1"></script>
+    <script src="js/shared/gwt-loader.js?v=3"></script>
+    <script src="js/shared/chat.js?v=5"></script>
+    <!-- Plattform-Toast: window.bgzToast - auch fuer Nicht-Cartridge-
+         Code nutzbar (z.B. SPIELER_WEG aus webrtc-signaling.js). -->
+    <script src="js/shared/toast.js?v=1"></script>
+    <!-- Optionales AT-Proto-Speichern von Spielergebnissen (nach
+         config.js, vor lobby.js): liest den Login von login.html
+         mit (Spiegel p2p_atproto); ohne Konfig/ohne Login ein
+         reiner No-Op. Die OAuth-Bibliothek (js/vendor/atproto.js)
+         wird erst bei Bedarf lazy nachgeladen. -->
+    <script src="js/shared/atproto-store.js?v=3"></script>
+    <!-- Plattform-Lobby: empfaengt 'bgz-lobby' aus webrtc-signaling.js,
+         sendet LOBBY_* ueber den Spielkanal (gleiche Protokoll wie die
+         frueheren Cartridge-Lobbys). -->
+    <script src="js/guest/lobby.js?v=8"></script>
+
+    <script src="js/guest/sessions.js?v=5"></script>
+    <script src="js/guest/gwt-game.js?v=5"></script>
+    <script src="js/guest/room-browser.js?v=8"></script>
+    <script src="js/guest/join.js?v=11"></script>
+    <!-- Spielbuehne fuer JS-Cartridges: window.bgzSurface (deklariert
+         nur; Cartridge-client.js ruft sie beim Spielstart auf). -->
+    <script src="js/guest/surface.js?v=1"></script>
+    <!-- Vollbild-Schalter: deklariert nur Funktionen; die Ausfuehrung
+         (initFullscreenToggle) steht wie ueblich in main.js. -->
+    <script src="js/guest/fullscreen.js?v=3"></script>
+    <script src="js/guest/main.js?v=12"></script>
+</body>
+</html>

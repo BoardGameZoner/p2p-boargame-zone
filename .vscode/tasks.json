@@ -1,0 +1,60 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            // Statischer Web-Root (index/host/games/login, SW-Scope, certs/)
+            "label": "Web-Server (http.server :8000)",
+            "type": "process",
+            "command": "python",
+            "args": ["-m", "http.server", "8000"],
+            "problemMatcher": [],
+            "presentation": {
+                "reveal": "always",
+                "panel": "dedicated",
+                "group": "betrieb"
+            }
+        },
+        {
+            // Raumliste, Beitritt, ICE-Relay (:8080)
+            "label": "Signaling (signaling_server.py :8080)",
+            "type": "process",
+            "command": "python",
+            "args": ["tools/signaling_server.py"],
+            "problemMatcher": [],
+            "presentation": {
+                "reveal": "always",
+                "panel": "dedicated",
+                "group": "betrieb"
+            }
+        },
+        {
+            // Optional: Node-Host mit Auto-Tischen (scannt cartridges/*.zip)
+            "label": "Node-Host (hostd.js)",
+            "type": "process",
+            "command": "node",
+            "args": ["node-host/hostd.js"],
+            "problemMatcher": [],
+            "presentation": {
+                "reveal": "always",
+                "panel": "dedicated",
+                "group": "betrieb"
+            }
+        },
+        {
+            // Syntax-Check aller JS-Dateien ausser node_modules
+            "label": "JS-Syntaxcheck (node --check)",
+            "type": "shell",
+            "command": "powershell",
+            "args": [
+                "-Command",
+                "Get-ChildItem -Recurse -File -Include *.js | Where-Object { $_.FullName -notmatch 'node_modules' } | ForEach-Object { node --check $_.FullName; if ($LASTEXITCODE -ne 0) { Write-Output ('FEHLER: ' + $_.FullName) } }"
+            ],
+            "problemMatcher": [],
+            "group": "test",
+            "presentation": {
+                "reveal": "always",
+                "panel": "shared"
+            }
+        }
+    ]
+}

@@ -1,0 +1,15 @@
+{
+  "name": "bgz-node-host",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Headless-Spielhost fuer boardgame.zone: ein Prozess pro Cartridge-ZIP, laeuft gegen den bestehenden Signaling-Server.",
+  "scripts": {
+    "start": "node hostd.js",
+    "game": "node game-host.js",
+    "smoke": "node smoke-wrtc.js"
+  },
+  "dependencies": {
+    "@roamhq/wrtc": "^0.10.0",
+    "jpeg-js": "^0.4.4"
+  }
+}

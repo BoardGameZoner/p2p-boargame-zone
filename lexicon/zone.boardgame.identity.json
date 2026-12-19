@@ -1,0 +1,45 @@
+{
+    "lexicon": 1,
+    "id": "zone.boardgame.identity",
+    "revision": 1,
+    "description": "Identitaets-Record eines Spielers: Anzeigename und optionale Handles auf Brettspiel-Plattformen. Wird EINMAL pro Konto im PDS des Nutzers gespeichert (rkey \"account\") und ist ueber alle Instanzen von boardgame.zone portabel. ACHTUNG: wie alle AT-Proto-Records oeffentlich lesbar.",
+    "defs": {
+        "main": {
+            "type": "record",
+            "key": "literal:account",
+            "description": "Feste rkey \"account\" - es gibt pro Konto genau einen Identitaets-Eintrag (putRecord ueberschreibt).",
+            "record": {
+                "type": "object",
+                "required": ["$type", "displayName", "createdAt"],
+                "properties": {
+                    "$type": { "type": "string" },
+                    "displayName": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 20,
+                        "description": "Anzeigename in Lobby, Chat und Ergebnissen."
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "format": "datetime",
+                        "description": "Erstellt beim ersten Speichern; wird beim Ueberschreiben erneuert."
+                    },
+                    "platformIds": {
+                        "type": "ref",
+                        "ref": "#platformIds",
+                        "description": "Nur vorhanden, wenn mindestens ein Handle gesetzt ist."
+                    }
+                }
+            }
+        },
+        "platformIds": {
+            "type": "object",
+            "description": "Benutzernamen auf externen Brettspiel-Plattformen (fuer spaetere Zuordnung des Tokens).",
+            "properties": {
+                "bgg": { "type": "string", "maxLength": 50, "description": "BoardGameGeek" },
+                "bsw": { "type": "string", "maxLength": 50, "description": "BrettspielWelt" },
+                "bga": { "type": "string", "maxLength": 50, "description": "Board Game Arena" }
+            }
+        }
+    }
+}

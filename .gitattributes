@@ -1,0 +1,15 @@
+# Alle Textdateien: LF im Repo und im Working Copy.
+# Das Projekt ist durchgaengig LF (siehe .editorconfig) - ohne diese
+# Zeile erzeugt Git auf Windows beim Naechsten CRLF-Forks im Diff.
+* text=auto eol=lf
+
+# ausdruecklich Binärdateien: nie als Text behandeln
+*.zip   binary
+*.jpg   binary
+*.jpeg  binary
+*.png   binary
+*.gif   binary
+*.ico   binary
+*.snd   binary
+*.pem   binary
+*.key   binary

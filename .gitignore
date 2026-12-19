@@ -1,0 +1,30 @@
+# Abhaengigkeiten
+node_modules/
+
+# Python-Cache
+__pycache__/
+*.pyc
+
+# Spiel-ZIPs und Cartridge-Binaerdaten (Deployment-Assets, ~41 MB).
+# Quellcode der Cartridges liegt in cartridges/src/ und IST im Git.
+cartridges/*
+!cartridges/src/
+
+# Unterschriften-/Schluesselmaterial: der Privatschluessel liegt
+# ausserhalb des Projekts (../peerkeys/), hier landet NIE etwas Sensibles.
+*.pem
+*.key
+*.p12
+
+# Sicherheitsnetz: Notizen mit echten Tokens duerfen nie ins Git
+*JWT*
+*token*.txt
+
+# Betriebssystem / Editor
+Thumbs.db
+.DS_Store
+*.log
+
+# Lokale Geheimnisse (Env-Variablen fuer lokale Tests)
+.env
+.env.*

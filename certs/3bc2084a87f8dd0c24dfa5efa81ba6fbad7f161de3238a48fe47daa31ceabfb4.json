@@ -1,0 +1,13 @@
+{
+  "v": 1,
+  "alg": "ES256",
+  "zipHash": "3bc2084a87f8dd0c24dfa5efa81ba6fbad7f161de3238a48fe47daa31ceabfb4",
+  "files": {
+    "/game/bo9.png": "6b31b5b205b048b2ee2e523e0d3f628ac2534cfb6a24d1eae4ae7b1db7e90f2e",
+    "/game/server.js": "d8d7956f9a208ec9892075564b7aec957ccd40666530e487bef8b71db3092302",
+    "/game/GameIcon.jpg": "fa0003e44d12da21b21d87395a47035def369724c445a3a291c1fddfcfa88aa9",
+    "/game/client.js": "a95c1aac514fd0d2971c569ad2b4e62a8c041db4826292bc7fc45601ea821703"
+  },
+  "signedAt": "2026-12-10T15:00:16.253Z",
+  "sig": "Q2hXwi9TwXqEHVqEmP6k4DEspMrcFc6imvYYPbDmpNMBA6w97WvQQZaBM79m36LYIV2WKJ58xVPzD/YS0sN47w=="
+}

@@ -1,0 +1,179 @@
+/* ============================================================
+   css/mobile.css - Mobile-Fassung der guest.html.
+   Nur guest.html laedt diese Datei (host.html bleibt Desktop).
+
+   Inhalt:
+     1. Vollbild-Schalter (#fsToggle) + Vollbild-Modus
+        (.game-host.fs-active umschliesst die Spielbuehne #stage
+        und den Plattform-Toast #toastHost)
+     2. @media (max-width: 768px): Server-Rail aus, Cartridge-
+        Galerie als horizontaler Swipe-Carousel, Tischzeilen mit
+        Umbruch, groessere Touch-Ziele.
+
+   REGEL wie in theme.css: #stage darf NIEMALS per id/CSS-Selektor
+   angesprochen werden - nur der Wrapper #gameHost (.game-host).
+   ============================================================ */
+
+/* ------------------------------------------------------------
+   1. Vollbild
+   ------------------------------------------------------------ */
+/* Schalter: fix unten rechts (safe-area fuer Notch/Home-Bar).
+   Steckt im Normalfall in #gameHost (siehe guest.html), das ein
+   schlichter Block ist -> position:fix haengt am Viewport. */
+.fs-toggle {
+    position: fixed;
+    right: 14px;
+    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    z-index: 45;
+    width: 46px;
+    height: 46px;
+    padding: 0;
+    border-radius: 50%;
+    background: var(--blurple);
+    color: #fff;
+    font-size: 21px;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, .45);
+}
+.fs-toggle:hover { background: var(--blurple-hover); }
+/* Aktiv = Rot (Vollbild verlassen) */
+.fs-toggle.on { background: var(--red); }
+.fs-toggle.on:hover { background: var(--red); }
+/* WICHTIG: .fs-toggle setzt display:flex - ohne diese Regel wuerde
+   die Autoren-Stylesheet-Regel den [hidden]-Zustand des UA-Styles
+   ueberschreiben und der Button immer sichtbar sein. */
+.fs-toggle[hidden] { display: none; }
+
+/* Vollbild-Modus: der WRAPPER wird zum Overlay. Native Vollbild-
+   Anfrage (Element.requestFullscreen) laeuft auf demselben Element -
+   im Top-Layer bleibt der mit Kind-Button erreichbar. Ohne API
+   (z.B. iOS-Safari) reicht die Klasse als CSS-Fallback (Fake-
+   Vollbild: fixed-Overlay). */
+.game-host.fs-active {
+    position: fixed;
+    inset: 0;
+    z-index: 90;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    overflow: auto;
+    background: var(--bg-main);
+    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+             env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+/* "safe center": raegt der Inhalt (z.B. GWT-Canvas breiter als das
+   Handy) ueber den Bildschirm, nicht den Anfang abschneiden,
+   sondern scrollbar bleiben. */
+@supports (justify-content: safe center) and (align-items: safe center) {
+    .game-host.fs-active {
+        justify-content: safe center;
+        align-items: safe center;
+    }
+}
+/* Native Vollbild-Ansicht: Hintergrund absichern (UA-Default ist
+   teils transparent -> schwarz). */
+.game-host:fullscreen,
+.game-host:-webkit-full-screen {
+    background: var(--bg-main);
+}
+/* Hintergrund-Seite nicht scrollen, solange Vollbild aktiv */
+body.bgz-fs-lock { overflow: hidden; }
+
+/* ------------------------------------------------------------
+   2. Mobil (Viewport-Breite <= 768px, guest.html hat viewport-meta)
+   ------------------------------------------------------------ */
+@media (max-width: 768px) {
+    body { min-height: 100dvh; }
+
+    /* Server-Rail bleibt sichtbar - der Server-Wechsel muss auch auf
+       dem Handy funktionieren. Nur schmaler als auf dem Desktop
+       (72 -> 56px, Knopf 48 -> 40px), damit der Inhalt Platz behaelt.
+       padding-left: Notch/Safe-Area links. */
+    .rail {
+        width: 56px;
+        gap: 6px;
+        padding-top: 10px;
+        padding-left: env(safe-area-inset-left, 0px);
+    }
+    .rail-item {
+        width: 40px;
+        height: 40px;
+        font-size: 18px;
+    }
+    .rail-item::before { left: -8px; }
+    .rail-item.active::before { height: 32px; }
+    .rail-sep { width: 26px; }
+    .rail-letter { font-size: 17px; }
+    .rail-x {
+        width: 16px;
+        height: 16px;
+        line-height: 16px;
+        font-size: 12px;
+        top: -4px;
+        right: -4px;
+    }
+    /* Eingabe-Panel: nicht breiter als der Platz rechts der Rail */
+    .server-pop {
+        left: 64px;
+        width: min(280px, calc(100vw - 76px));
+        max-width: none;
+    }
+
+    .wrap { padding: 14px 12px 76px; }
+    .box { padding: 14px 12px; }
+    .topbar { padding: 6px 12px; }
+    .topbar-sub { display: none; }          /* Unterzeile spart eine Zeile */
+    .topbar-tools { gap: 6px; }
+    .topbar-tools #nameInput { width: 104px; }
+
+    /* ---- Cartridge-Galerie: horizontaler Swipe-Carousel ----
+       Eine Karte pro Screen-Ausschnitt, seitlich wischen mit
+       Snap-Punkten; randlos bis an die Box-Kante (der Wrapper
+       #gameBrowser schneidet an der abgerundeten Kante ab). */
+    #gameBrowser { overflow: hidden; }
+    #cartridgeGallery {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+        -webkit-overflow-scrolling: touch;
+        scroll-snap-type: x mandatory;
+        gap: 10px;
+        margin: 0 -12px;                    /* bis an die Box-Kante */
+        padding: 0 12px 8px;                /* Innenabstand = Box-Padding */
+    }
+    .cart-card {
+        flex: 0 0 auto;
+        width: 138px;
+        scroll-snap-align: start;
+    }
+
+    /* ---- Tischliste: Zeilen duerfen umbrechen, Join-Button
+       bekommt eine eigene, breite Zeile (grosse Touch-Ziel) ---- */
+    .room-row {
+        flex-wrap: wrap;
+        gap: 6px 10px;
+    }
+    .room-row .r-name { flex: 1 1 auto; min-width: 0; }
+    .room-row .r-meta { margin-left: auto; }
+    .room-row .btn-join {
+        flex: 1 1 100%;                     /* eigene Zeile, volle Breite */
+        margin-left: 0;
+        padding: 9px 14px;
+        font-size: .85em;
+    }
+
+    /* Filter-Chips: umbrechen + groessere Touch-Ziele */
+    .chips { flex-wrap: wrap; }
+    .chip { padding: 7px 13px; }
+
+    /* Lobby-Aktionen: zwei Knöpfe nebeneinander oder untereinander */
+    .lobby-actions { flex-wrap: wrap; }
+    .lobby-actions button { flex: 1 1 140px; }
+
+    #log { height: 120px; }
+}

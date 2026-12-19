@@ -1,0 +1,19 @@
+{
+  "name": "atproto-build",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@atproto-labs/handle-resolver": "^0.4.12",
+    "@atproto/oauth-client-browser": "^0.6.1",
+    "@atproto/oauth-types": "^0.9.1",
+    "esbuild": "^0.28.2"
+  }
+}

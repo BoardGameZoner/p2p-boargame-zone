@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>boardgame.zone – Identität</title>
+    <!-- Zentrale Identitaetsseite: Name + optionale Plattform-Handles
+         (localStorage, bei Login zusaetzlich als Record im PDS DES
+         NUTZERS - zone.boardgame.identity) und optionaler
+         AT-Proto-Login ("Einloggen", Handle = eigener Provider, OAuth/PKCE).
+         Ablauf:
+           - index.html/host.html leiten OHNE Namen hierher
+             (?next=<Rueckweg>). Der OAuth-Rundlauf verliert die
+             Query (die Redirect-URI ist pfadgenau registriert),
+             deshalb merkt login.html ?next= und das Handle vorher
+             im localStorage (p2p_atproto_pending).
+           - Name reicht zum Weiterkommen ("Ohne Anmeldung weiter") -
+             der Login bleibt freiwillig.
+           - Mit Session UND Rueckweg wird automatisch zurueckgeleitet.
+           - Ohne Rueckweg bleibt man hier (Identitaet bearbeiten,
+             Ausloggen - der Chip in der Topbar fuehrt ohne ?next her).
+         ACHTUNG localhost: nur 127.0.0.1/[::1] sind gueltige OAuth-
+         Redirect-URIs, und localStorage/IndexedDB sind pro Origin -
+         die Seite leitet localhost deshalb SOFORT auf 127.0.0.1 um
+         (Query und Hash wandern mit). Im Dev bitte durchgaengig
+         http://127.0.0.1:8000 benutzen. -->
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: #1e293b;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --primary: #5865F2; /* Discord Blurple */
+            --primary-hover: #4752C4;
+            --accent: #10b981;
+            --danger: #ef4444;
+            --border: #334155;
+        }
+        body {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 1rem;
+        }
+        .container {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 2rem;
+            max-width: 540px;
+            width: 100%;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
+        }
+        h1 {
+            margin-top: 0;
+            font-size: 1.5rem;
+            margin-bottom: 0.5rem;
+        }
+        /* Banner anstelle des "boardgame.zone"-Schriftzugs:
+           volle Innenbreite des Containers, hoehe automatisch. */
+        h1.banner {
+            margin: 0 0 1rem;
+            line-height: 0;
+        }
+        h1.banner img {
+            display: block;
+            width: 100%;
+            height: auto;
+            border-radius: 8px;
+        }
+        h2 {
+            font-size: 1rem;
+            margin: 1.5rem 0 0.75rem;
+            color: var(--text-main);
+        }
+        p {
+            color: var(--text-muted);
+            line-height: 1.5;
+            margin-bottom: 1.5rem;
+        }
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            padding: 0.75rem 1rem;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            margin-bottom: 0.75rem;
+        }
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        .btn-primary {
+            background-color: var(--accent);
+            color: #052e16;
+        }
+        .btn-primary:hover:not(:disabled) {
+            background-color: #059669;
+        }
+        .btn-quiet {
+            background-color: #334155;
+            color: white;
+        }
+        .btn-quiet:hover:not(:disabled) {
+            background-color: #475569;
+        }
+        .btn-logout {
+            background-color: transparent;
+            border: 1px solid var(--danger);
+            color: var(--danger);
+            margin-top: 1rem;
+        }
+        .btn-logout:hover {
+            background-color: rgba(239, 68, 68, 0.1);
+        }
+        input[type="text"] {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 0.75rem;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-size: 1rem;
+            margin-bottom: 0.75rem;
+        }
+        input:focus {
+            outline: none;
+            border-color: var(--primary);
+        }
+        label {
+            display: block;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            margin-bottom: 0.25rem;
+        }
+        label .opt {
+            font-weight: 400;
+            opacity: 0.7;
+        }
+        .status-box {
+            background-color: var(--bg-color);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 1rem;
+            word-break: break-all;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 0.8rem;
+        }
+        .badge {
+            display: inline-block;
+            background-color: rgba(16, 185, 129, 0.2);
+            color: var(--accent);
+            padding: 0.25rem 0.5rem;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-weight: bold;
+            margin-bottom: 0.5rem;
+        }
+        .hidden {
+            display: none;
+        }
+        .hint {
+            font-size: 0.78rem;
+            color: var(--text-muted);
+            margin: -0.4rem 0 0.9rem;
+        }
+        #message, #ident-message {
+            font-size: 0.875rem;
+            margin-bottom: 0;
+            min-height: 1.2em;
+        }
+        .redirecting {
+            text-align: center;
+            padding: 2rem 0;
+        }
+        .redirecting .spinner {
+            display: inline-block;
+            width: 28px;
+            height: 28px;
+            border: 3px solid var(--border);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin-bottom: 0.75rem;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+    <!-- Banner (volle Breite des Containers) statt des Text-Schriftzugs -->
+    <link rel="icon" type="image/png" href="img/logo.png">
+</head>
+<body>
+
+<div class="container">
+    <h1 class="banner">
+        <img src="img/banner.jpg" width="1536" height="540"
+             alt="boardgame.zone – Play · Connect · Share">
+    </h1>
+    <p>Dein Name für die Lobby – und optional ein Login, der deine Ergebnisse in deinem eigenen Pod speichert.</p>
+
+    <!-- WEITERLEITUNG (sobald Session + Rueckweg + Name vorliegen) -->
+    <div id="redirecting-view" class="hidden redirecting">
+        <div class="spinner"></div>
+        <div>Weiterleitung zur Lobby …</div>
+    </div>
+
+    <!-- IDENTITAET: Name + Plattform-Handles - IMMER sichtbar.
+         Der Anzeigename steht OBEN, weil er Pflicht ist; der
+         optionale Login folgt darunter, die Plattform-Handles
+         stehen am Ende des Formulars. -->
+    <h2>Deine Identität</h2>
+    <label for="ident-name">Anzeigename <span class="opt">(Pflicht für die Lobby)</span></label>
+    <input type="text" id="ident-name" maxlength="20" autocomplete="nickname"
+           placeholder="Your Name">
+    <div class="hint">Erscheint als Spielername, im Chat und in den Ergebnissen.</div>
+
+    <!-- LOGIN (keine Session) -->
+    <div id="login-view">
+        <label for="bluesky-handle">Handle oder eigene Domain</label>
+        <input type="text" id="bluesky-handle"
+               placeholder="z. B. {DeinName}.tngl.sh oder {DeinName}.bsky.social"
+               autocomplete="username" spellcheck="false">
+        <button id="btn-bluesky" class="btn btn-primary">Einloggen</button>
+        <!-- Bewusst neutral: KEIN Anbieter ist vorgegeben, die Daten
+             liegen immer beim eigenen Provider (deployment.md §9/§11). -->
+        <div class="hint">Deine Daten gehören dir: Anzeigename, Identität und
+            Ergebnisse liegen als Records in <strong>deinem</strong> Pod – bei dem
+            Provider, den du wählst, nicht bei diesem Spiel. Frei wählbar sind
+            z. B. <strong>tngl.sh</strong>, <strong>bsky.social</strong>,
+            <strong>bsky.network</strong> oder eine selbst gehostete Instanz –
+            trage einfach den Handle deines Anbieters ein. Freiwillig: dein Name
+            funktioniert auch ohne Login.</div>
+        <p id="message"></p>
+    </div>
+
+    <!-- EINGELOGGT (Session vorhanden - kein Login mehr noetig) -->
+    <div id="user-view" class="hidden">
+        <span class="badge">● Angemeldet</span>
+        <div class="status-box">
+            <strong>Spieler-ID (DID):</strong><br>
+            <span id="user-did">-</span><br><br>
+            <strong>Handle:</strong><br>
+            <span id="user-handle">-</span>
+        </div>
+
+        <button id="btn-copy-did" class="btn btn-quiet" style="margin-top: 1rem;">
+            DID in Zwischenablage kopieren
+        </button>
+    </div>
+
+    <!-- Plattform-Handles (optional) -->
+    <label for="ident-bgg">BoardGameGeek <span class="opt">(optional)</span></label>
+    <input type="text" id="ident-bgg" maxlength="50" autocomplete="off"
+           placeholder="BGG-Benutzername">
+
+    <label for="ident-bsw">BrettspielWelt <span class="opt">(optional)</span></label>
+    <input type="text" id="ident-bsw" maxlength="50" autocomplete="off"
+           placeholder="BSW-Login">
+
+    <label for="ident-bga">Board Game Arena <span class="opt">(optional)</span></label>
+    <input type="text" id="ident-bga" maxlength="50" autocomplete="off"
+           placeholder="BGA-Benutzername">
+    <div class="hint">Die Handles werden nur mit Login in deinem Pod gespeichert
+        (zone.boardgame.identity) und dienen später der Zuordnung deines
+        Tokens zu diesen Plattformen. Achtung: Pod-Daten sind öffentlich lesbar.</div>
+
+    <button id="btn-save" class="btn btn-quiet">Identität speichern</button>
+    <button id="btn-continue" class="btn btn-primary">Ohne Anmeldung weiter →</button>
+    <p id="ident-message"></p>
+
+    <button id="btn-logout" class="btn btn-logout hidden">Ausloggen</button>
+</div>
+
+  <script src="js/shared/config.js?v=6"></script>
+  <!-- OAuth-Bibliothek (Bundle aus tools/atproto-build, kein CDN).
+       atproto-store.js nutzt sie sofort beim Laden (Session-Restore). -->
+  <script src="js/vendor/atproto.js?v=1"></script>
+  <script src="js/shared/atproto-store.js?v=3"></script>
+
+<script>
+(function main() {
+    // ==========================================================
+    // 0) LOOPBACK-NORMALISIERUNG (siehe Kopfkommentar)
+    //    localhost ist ein anderer Origin als 127.0.0.1 - die
+    //    OAuth-Redirect-URI darf nur 127.0.0.1/[::1] enthalten,
+    //    deshalb HIER umsteigen, BEVOR irgendwo etwas gespeichert
+    //    wird. Query (?next=) und Hash wandern mit.
+    // ==========================================================
+    if (location.hostname === 'localhost') {
+        location.replace('http://127.0.0.1' +
+            (location.port ? ':' + location.port : '') +
+            location.pathname + location.search + location.hash);
+        return;
+    }
+
+    const NAME_KEY = 'p2p_player_name';      // localStorage: Lobby-Name (index/host lesen denselben)
+    const PLATFORM_KEY = 'p2p_platform_ids'; // localStorage: {bgg,bsw,bga}
+
+    // UI-Elemente
+    const loginView = document.getElementById('login-view');
+    const userView = document.getElementById('user-view');
+    const redirectingView = document.getElementById('redirecting-view');
+    const messageEl = document.getElementById('message');
+    const handleInput = document.getElementById('bluesky-handle');
+    const btnBluesky = document.getElementById('btn-bluesky');
+    const identName = document.getElementById('ident-name');
+    const identBgg = document.getElementById('ident-bgg');
+    const identBsw = document.getElementById('ident-bsw');
+    const identBga = document.getElementById('ident-bga');
+    const identMessage = document.getElementById('ident-message');
+    const btnContinue = document.getElementById('btn-continue');
+    const btnLogout = document.getElementById('btn-logout');
+
+    const store = window.atprotoStore;
+
+    // ==========================================================
+    // 1) RUECKWEG (?next=) - nur eigene Origin/Seiten (kein
+    //    Open-Redirect). Der Wert kann aus der Query KOMMEN oder
+    //    aus dem Pending (OAuth-Rundlauf verliert die Query).
+    // ==========================================================
+    let nextTarget = '';
+    function computeNext() {
+        let fromSearch = '';
+        try { fromSearch = new URLSearchParams(location.search).get('next') || ''; } catch (e) {}
+        return fromSearch || nextTarget || '';
+    }
+    function safeNext() {
+        const raw = computeNext();
+        if (!raw) return 'index.html';
+        try {
+            const u = new URL(raw, location.href);
+            if (u.origin !== location.origin) return 'index.html';
+            if (u.pathname !== '/' &&
+                !/\/(?:index|guest|host|login)\.html$/i.test(u.pathname)) return 'index.html';
+            return u.pathname + u.search;
+        } catch (e) { return 'index.html'; }
+    }
+    function goToLobby() {
+        location.replace(safeNext());
+    }
+
+    // ==========================================================
+    // 2) IDENTITAET: Name + Plattform-Handles
+    //    localStorage ist die Arbeitskopie (Lobby/Chat lesen sie);
+    //    bei Login wird zusaetzlich der Identity-Record im PDS des
+    //    Nutzers gespeichert - das ist die serverseitige, portable
+    //    Zuordnung ueber alle Instanzen hinweg.
+    // ==========================================================
+    function readLocalName() {
+        try { return (localStorage.getItem(NAME_KEY) || '').trim(); } catch (e) { return ''; }
+    }
+    function readLocalIds() {
+        try {
+            const o = JSON.parse(localStorage.getItem(PLATFORM_KEY) || '{}');
+            return (o && typeof o === 'object') ? o : {};
+        } catch (e) { return {}; }
+    }
+    function writeIdentity(name, ids) {
+        try { localStorage.setItem(NAME_KEY, name); } catch (e) {}
+        try { localStorage.setItem(PLATFORM_KEY, JSON.stringify(ids)); } catch (e) {}
+    }
+    function formIds() {
+        const ids = {};
+        const bgg = identBgg.value.trim();
+        const bsw = identBsw.value.trim();
+        const bga = identBga.value.trim();
+        if (bgg) ids.bgg = bgg;
+        if (bsw) ids.bsw = bsw;
+        if (bga) ids.bga = bga;
+        return ids;
+    }
+    function fillForm() {
+        identName.value = readLocalName();
+        const ids = readLocalIds();
+        identBgg.value = ids.bgg || '';
+        identBsw.value = ids.bsw || '';
+        identBga.value = ids.bga || '';
+        updateContinue();
+    }
+    function updateContinue() {
+        const hasName = !!identName.value.trim();
+        btnContinue.disabled = !hasName;
+        btnContinue.textContent = (store && store.isLoggedIn())
+            ? 'Zur Lobby →' : 'Ohne Anmeldung weiter →';
+    }
+    identName.addEventListener('input', updateContinue);
+
+    function showIdentMsg(text, color) {
+        identMessage.style.color = color;
+        identMessage.textContent = text;
+    }
+
+    // Name + Handles in localStorage UND (bei Session) als Record
+    // in den Pod. Liefert den Namen zurueck oder null (fehlend).
+    async function saveIdentity() {
+        const name = identName.value.trim().slice(0, 20);
+        if (!name) {
+            showIdentMsg('Bitte einen Namen eingeben.', '#ef4444');
+            return null;
+        }
+        const ids = formIds();
+        writeIdentity(name, ids);
+
+        let session = null;
+        try { session = await store.getSession(); } catch (e) {}
+        if (session) {
+            let ok = false;
+            try { ok = await store.saveIdentity(session, session.sub, name, ids); } catch (e) {}
+            store.patchMirror({ displayName: name });
+            if (!ok) {
+                showIdentMsg('Lokal gespeichert, Pod nicht erreichbar.', '#fcd34d');
+                return name;
+            }
+        }
+        showIdentMsg('Gespeichert.', '#10b981');
+        return name;
+    }
+
+    document.getElementById('btn-save').addEventListener('click', saveIdentity);
+
+    // Weiter-Knopf: Name ist Pflicht (Button ist ohne Namen deaktiviert).
+    btnContinue.addEventListener('click', async () => {
+        const name = await saveIdentity();
+        if (name) goToLobby();
+    });
+
+    // ==========================================================
+    // 3) SESSION ZUSTAND ANWENDEN
+    // ==========================================================
+    // Handle aus dem Pending (OAuth-Rundlauf) oder dem Eingabefeld
+    // als Mirror-Handle uebernehmen - nur echte Handles (Punkt,
+    // kein URL-Schema, keine DID).
+    function handleFromInput(v) {
+        v = String(v || '').trim();
+        if (v && v.includes('.') && !v.includes('://') && !v.startsWith('did:')) return v;
+        return '';
+    }
+
+    async function applySession(session) {
+        if (session) {
+            // Pod gewinnt fuer Name/Handles (wie frueher "Server gewinnt")
+            let pod = null;
+            try { pod = await store.loadIdentity(session, session.sub); } catch (e) {}
+            if (pod && pod.displayName) {
+                try { localStorage.setItem(NAME_KEY, pod.displayName); } catch (e) {}
+            }
+            if (pod && pod.platformIds && Object.keys(pod.platformIds).length) {
+                try { localStorage.setItem(PLATFORM_KEY, JSON.stringify(pod.platformIds)); } catch (e) {}
+            }
+
+            const mirror = store.readMirror() || {};
+            store.patchMirror({
+                did: session.sub,
+                handle: handleFromInput(handleInput.value) || mirror.handle || '',
+                displayName: (pod && pod.displayName) || readLocalName()
+            });
+
+            // UI
+            loginView.classList.add('hidden');
+            userView.classList.remove('hidden');
+            btnLogout.classList.remove('hidden');
+            document.getElementById('user-did').textContent = session.sub;
+            document.getElementById('user-handle').textContent =
+                store.readMirror().handle || '–';
+            fillForm();
+
+            // Auto-Redirect: nur im Login-Flow (Rueckweg vorhanden) -
+            // ohne Rueckweg bleibt man hier (Identitaet bearbeiten,
+            // Ausloggen, s. Chip in der Topbar).
+            if (computeNext() && readLocalName()) {
+                redirectingView.classList.remove('hidden');
+                userView.classList.add('hidden');
+                setTimeout(goToLobby, 350);
+            }
+        } else {
+            loginView.classList.remove('hidden');
+            userView.classList.add('hidden');
+            btnLogout.classList.add('hidden');
+            fillForm();
+        }
+    }
+
+    // ==========================================================
+    // 4) AUTH-LOGIK: init() genau EINMAL (verarbeitet den
+    //    OAuth-Callback aus dem URL-Hash).
+    // ==========================================================
+    async function boot() {
+        if (!store) {
+            messageEl.style.color = '#ef4444';
+            messageEl.textContent = 'Interner Fehler: atproto-store.js nicht geladen.';
+            return;
+        }
+
+        // Pending aus einem frueheren OAuth-Rundlauf konsumieren:
+        // RUECKWEG (Query ging verloren) + Handle (Eingabefeld fuellen).
+        const pending = store.takePending() || {};
+        if (pending.next) nextTarget = pending.next;
+        if (pending.handle && !handleInput.value) handleInput.value = pending.handle;
+
+        const res = await store.initAuth();
+        if (res && res.session) {
+            await applySession(res.session);
+            return;
+        }
+        if (res && res.error) {
+            const msg = (res.error && res.error.message) || String(res.error);
+            messageEl.style.color = '#fcd34d';
+            messageEl.textContent = (msg === 'atproto-bundle')
+                ? 'Login-Bibliothek nicht geladbar (js/vendor/atproto.js fehlt?).'
+                : 'Hinweis: ' + msg;
+            // Spiegel bleibt erhalten (evtl. nur ein Netzfehler) -
+            // ein erneuter Aufruf heilt das von selbst.
+        } else if (store.readMirror()) {
+            store.clearMirror(); // verwaist: Session weg, Spiegel war es noch
+        }
+        await applySession(null);
+    }
+
+    // ==========================================================
+    // 5) BUTTONS
+    // ==========================================================
+    // Login: Handle eingeben -> AS des Providers (PKCE/DPoP).
+    // Rueckweg + Handle vorher sichern (die Redirect-URI ist
+    // pfadgenau registriert und verliert die Query).
+    btnBluesky.addEventListener('click', async () => {
+        const input = handleInput.value.trim();
+        if (!input) {
+            messageEl.style.color = '#ef4444';
+            messageEl.textContent = 'Bitte dein Handle eingeben (z. B. {yourname}.bsky.social).';
+            return;
+        }
+        btnBluesky.disabled = true;
+        messageEl.style.color = '#94a3b8';
+        messageEl.textContent = 'Weiterleitung zum Anbieter …';
+        try {
+            await store.signIn(input, (function () {
+                try { return new URLSearchParams(location.search).get('next') || ''; }
+                catch (e) { return ''; }
+            })()); // leitet um, kehrt nie zurueck
+        } catch (e) {
+            btnBluesky.disabled = false;
+            messageEl.style.color = '#ef4444';
+            messageEl.textContent = 'Login fehlgeschlagen: ' +
+                ((e && e.message) || e);
+        }
+    });
+
+    // Kopieren (zum Testen/Support)
+    document.getElementById('btn-copy-did').addEventListener('click', () => {
+        const did = document.getElementById('user-did').textContent;
+        navigator.clipboard.writeText(did);
+        showIdentMsg('DID wurde in die Zwischenablage kopiert!', '#10b981');
+    });
+
+    // Ausloggen - der Name bleibt in localStorage, deshalb kein
+    // Redirect: man bleibt auf dieser Seite und kann sich neu
+    // anmelden oder nur den Namen weiter nutzen.
+    btnLogout.addEventListener('click', async () => {
+        btnLogout.disabled = true;
+        try { await store.signOut(); } catch (e) {}
+        btnLogout.disabled = false;
+        applySession(null);
+        updateContinue();
+    });
+
+    // ==========================================================
+    // 6) START
+    // ==========================================================
+    boot();
+})();
+</script>
+
+</body>
+</html>

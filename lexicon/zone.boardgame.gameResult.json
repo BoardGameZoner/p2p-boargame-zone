@@ -1,0 +1,78 @@
+{
+    "lexicon": 1,
+    "id": "zone.boardgame.gameResult",
+    "revision": 1,
+    "description": "Ein Spielergebnis nach einer Runde. Wird vom Spieler NACH dem Spiel in SEINEN eigenen Pod geschrieben (putRecord, rkey = matchId), nicht zentral gespeichert. Gleiche rkey = gleiche Runde = idempotentes Ueberschreiben, damit ein Doppelspeichern nicht passieren kann.",
+    "defs": {
+        "main": {
+            "type": "record",
+            "key": "any",
+            "description": "rkey = matchId (\"<tisch-code>-<zeitstempel>\", rkey-sicher gemacht).",
+            "record": {
+                "type": "object",
+                "required": ["$type", "playedAt", "place"],
+                "properties": {
+                    "$type": { "type": "string" },
+                    "playedAt": {
+                        "type": "string",
+                        "format": "datetime",
+                        "description": "Zeitpunkt des Speicherns (Spielende)."
+                    },
+                    "gameName": {
+                        "type": "string",
+                        "maxLength": 200,
+                        "description": "Anzeigename des Spiels (Original, kein i18n)."
+                    },
+                    "playerName": {
+                        "type": "string",
+                        "maxLength": 20,
+                        "description": "Anzeigename des Spielers zum Zeitpunkt der Runde."
+                    },
+                    "gameId": {
+                        "type": "string",
+                        "maxLength": 128,
+                        "description": "Build-Identitaet der Spiel-Datei (sha256)."
+                    },
+                    "certified": {
+                        "type": "boolean",
+                        "description": "Ob der Build zertifiziert war; fehlt wenn unbekannt."
+                    },
+                    "roomCode": {
+                        "type": "string",
+                        "maxLength": 32,
+                        "description": "Tisch-/Raumcode der Runde."
+                    },
+                    "place": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "description": "Eigene Platzierung (1 = Sieg)."
+                    },
+                    "points": {
+                        "type": "integer",
+                        "description": "Eigene Punktzahl, falls das Spiel Punkte vergibt. Lexicons kennen keine 'number'-Typ - deshalb integer."
+                    },
+                    "opponents": {
+                        "type": "array",
+                        "maxLength": 7,
+                        "items": { "type": "ref", "ref": "#opponent" },
+                        "description": "Alle anderen MIT Ergebnis, ohne den Speichernden."
+                    }
+                }
+            }
+        },
+        "opponent": {
+            "type": "object",
+            "required": ["name", "place"],
+            "properties": {
+                "name": { "type": "string", "maxLength": 20 },
+                "place": { "type": "integer", "minimum": 1 },
+                "points": { "type": "integer" },
+                "did": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "description": "AT-Proto-DID des Gegners, NUR wenn dieser beim Beitreten eingeloggt war. Selbst-angegeben wie der Name (Gast behauptet sie) - kryptografisch belegt ist nur die DID des Speichernden (Repo-Inhaber)."
+                }
+            }
+        }
+    }
+}
